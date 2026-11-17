@@ -75,6 +75,7 @@ internal class TestRun(
             deviceSetup: DeviceSetup?,
             sharding: ShardingOption?,
             orchestratorOption: OrchestratorOption?,
+            instrument_in_private_compute_core: Boolean?
         ): Id {
             val json = adapter.toJson(
                 mapOf(
@@ -91,6 +92,7 @@ internal class TestRun(
                     }, // The order we install additional apks is important, so we do not sort here.
                     "directoriesToPull" to deviceSetup?.directoriesToPull?.sorted()
                 ) + if (orchestratorOption != null) mapOf("orchestratorOption" to orchestratorOption) else mapOf()
+                + if (instrument_in_private_compute_core != false) mapOf("instrument_in_private_compute_core" to true) else mapOf()
             )
             val sha = sha256(json.toByteArray(Charsets.UTF_8))
             return Id(datastoreApi.createKey(datastoreApi.testRunObjectKind, sha))

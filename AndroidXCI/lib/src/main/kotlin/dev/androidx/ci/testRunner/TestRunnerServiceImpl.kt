@@ -120,7 +120,8 @@ internal class TestRunnerServiceImpl internal constructor(
         testTimeoutSeconds: Int,
         orchestratorOption: OrchestratorOption?,
         testBackend: TestBackend,
-        gcsSmartShardingFilePath: String
+        gcsSmartShardingFilePath: String,
+        instrument_in_private_compute_core: Boolean? = false
     ): TestRunnerService.ScheduleTestsResponse {
         val testMatrices = if (testBackend == TestBackend.FTL || testBackend == TestBackend.BOTH) {
             testLabController.submitTests(
@@ -136,6 +137,7 @@ internal class TestRunnerServiceImpl internal constructor(
                 flakyTestAttempts = flakyTestAttempts,
                 testTimeoutSeconds = testTimeoutSeconds,
                 orchestratorOption = orchestratorOption,
+                instrument_in_private_compute_core = instrument_in_private_compute_core
             )
         } else {
             emptyList()

@@ -343,6 +343,7 @@ internal class TestMatrixStoreTest {
             testApk = createFakeApk("test.apk").apkInfo,
             deviceSetup = DeviceSetup(),
             orchestratorOption = OrchestratorOption.DO_NOT_USE_ORCHESTRATOR,
+            instrument_in_private_compute_core = false
         )
 
         val resultGcsPath1 = store.createUniqueResultGcsPath(testRunId)

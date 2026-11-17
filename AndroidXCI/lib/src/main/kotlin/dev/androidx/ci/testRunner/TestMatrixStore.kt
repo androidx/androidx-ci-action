@@ -75,6 +75,7 @@ internal class TestMatrixStore(
         flakyTestAttempts: Int = 2,
         testTimeoutSeconds: Int = 2700,
         orchestratorOption: OrchestratorOption? = null,
+        instrument_in_private_compute_core: Boolean? = false
     ): TestMatrix {
 
         val testRunId = TestRun.createId(
@@ -86,6 +87,7 @@ internal class TestMatrixStore(
             testApk = testApk.apkInfo,
             deviceSetup = deviceSetup,
             orchestratorOption = orchestratorOption,
+            instrument_in_private_compute_core = instrument_in_private_compute_core,
         )
         logger.trace {
             "test run id: $testRunId"
@@ -108,6 +110,7 @@ internal class TestMatrixStore(
             flakyTestAttempts = flakyTestAttempts,
             testTimeoutSeconds = testTimeoutSeconds,
             orchestratorOption = orchestratorOption,
+            instrument_in_private_compute_core = instrument_in_private_compute_core
         )
         logger.info {
             "created test matrix: $newTestMatrix"
@@ -269,6 +272,7 @@ internal class TestMatrixStore(
         flakyTestAttempts: Int = 2,
         testTimeoutSeconds: Int = 2700,
         orchestratorOption: OrchestratorOption? = null,
+        instrument_in_private_compute_core: Boolean? = null
     ): TestMatrix {
         val packageName = firebaseTestLabApi.getApkDetails(
             FileReference(
@@ -308,7 +312,8 @@ internal class TestMatrixStore(
                 ),
                 shardingOption = sharding,
                 testTargets = testTargets,
-                orchestratorOption = orchestratorOption
+                orchestratorOption = orchestratorOption,
+                instrument_in_private_compute_core = instrument_in_private_compute_core
             ),
             testSetup = testSetup
         )

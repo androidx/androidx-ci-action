@@ -115,6 +115,7 @@ internal class FirebaseTestLabController(
         flakyTestAttempts: Int = 2,
         testTimeoutSeconds: Int = 2700,
         orchestratorOption: OrchestratorOption? = null,
+        instrument_in_private_compute_core: Boolean? = false
     ): List<TestMatrix> {
         val devices = (devicePicker ?: defaultDevicePicker).pickDevices()
         logger.info {
@@ -135,6 +136,7 @@ internal class FirebaseTestLabController(
                 flakyTestAttempts = flakyTestAttempts,
                 testTimeoutSeconds = testTimeoutSeconds,
                 orchestratorOption = orchestratorOption,
+                instrument_in_private_compute_core = instrument_in_private_compute_core
             )
         }
     }
