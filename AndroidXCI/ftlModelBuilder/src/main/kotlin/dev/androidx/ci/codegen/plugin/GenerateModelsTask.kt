@@ -50,7 +50,8 @@ internal abstract class GenerateModelsTask : DefaultTask() {
                     listOf(KModifier.INTERNAL)
                 } else {
                     listOf(KModifier.PUBLIC)
-                }
+                },
+                treatIdAsRequired = input.treatIdAsRequired
             ).generate()
         }
     }

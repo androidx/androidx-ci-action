@@ -39,5 +39,10 @@ data class GeneratedModelInfo(
     /**
      * If true, classes will be generated with the internal modifier
      */
-    val internal: Boolean = false
+    val internal: Boolean = false,
+    /**
+    * If true, properties named "id" are generated as non-nullable even when not marked "Required."
+    * in the discovery document. Disable for proto3 APIs where empty `id` fields are omitted in JSON.
+    */
+    val treatIdAsRequired: Boolean = true
 ) : Serializable

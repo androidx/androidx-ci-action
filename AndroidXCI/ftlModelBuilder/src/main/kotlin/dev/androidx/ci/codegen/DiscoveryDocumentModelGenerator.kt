@@ -56,12 +56,14 @@ internal class DiscoveryDocumentModelGenerator(
      * If true, classes will be generated with internal modifier.
      */
     val typeSpecModifiers: List<KModifier> = emptyList(),
+    val treatIdAsRequired: Boolean = true,
 ) {
     constructor(
         outDir: File,
         discoveryUrl: String,
         pkg: String,
         typeSpecModifiers: List<KModifier> = emptyList(),
+        treatIdAsRequired: Boolean = true,
     ) : this(
         outDir = outDir,
         readDiscoverySource = { block ->
@@ -75,14 +77,16 @@ internal class DiscoveryDocumentModelGenerator(
             }
         },
         pkg = pkg,
-        typeSpecModifiers = typeSpecModifiers
+        typeSpecModifiers = typeSpecModifiers,
+        treatIdAsRequired = treatIdAsRequired
     )
 
     fun generate() {
         val discoveryDoc = fetchDiscoveryDocument()
         val processor = SchemaProcessor(
             schemas = discoveryDoc.schemas.values,
-            pkg = pkg
+            pkg = pkg,
+            treatIdAsRequired = treatIdAsRequired
         )
         val typeSpecs = processor.process().map {
             it.addModifiers(typeSpecModifiers).build()

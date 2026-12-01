@@ -94,6 +94,7 @@ class SchemaProcessorTest {
         )
         assertThat(prop1.isNullable("foo")).isTrue()
         assertThat(prop1.isNullable("id")).isFalse()
+        assertThat(prop1.isNullable("id", treatIdAsRequired = false)).isTrue()
 
         val required = PropertyDto(
             type = "string",
@@ -101,5 +102,6 @@ class SchemaProcessorTest {
         )
         assertThat(required.isNullable("foo")).isFalse()
         assertThat(required.isNullable("id")).isFalse()
+        assertThat(required.isNullable("id", treatIdAsRequired = false)).isFalse()
     }
 }
