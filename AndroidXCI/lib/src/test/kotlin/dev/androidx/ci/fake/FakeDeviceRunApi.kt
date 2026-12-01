@@ -32,6 +32,7 @@ internal class FakeDeviceRunApi : DeviceRunApi {
     override suspend fun createSession(
         projectId: String,
         sessionId: String?,
+        requestId: String?,
         session: Session
     ): GoogleLongrunningOperation {
         val id = sessionId ?: UUID.randomUUID().toString()
