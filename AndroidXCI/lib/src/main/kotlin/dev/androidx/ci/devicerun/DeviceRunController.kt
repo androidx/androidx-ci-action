@@ -106,7 +106,9 @@ internal class DeviceRunController(
         testTimeoutSeconds: Int = 2700,
         orchestratorOption: OrchestratorOption? = null,
         gcsResultPath: String,
-        gcsSmartShardingFilePath: String
+        gcsSmartShardingFilePath: String,
+        // Labels to set on the job that runs on each device.
+        jobLabels: (AndroidDevice) -> Map<String, String> = { emptyMap() }
     ): Session {
         val jobConfigs = mutableListOf<JobConfig>()
         // Chunking Limit -> Max 10 JobConfigs per SessionConfig (but here we expand AndroidDevices into Jobs)
@@ -121,22 +123,24 @@ internal class DeviceRunController(
             val deviceActions = mutableListOf<DeviceAction>()
 
             // App installation
-            deviceActions.add(
-                DeviceAction(
-                    androidInstallPackages = AndroidInstallPackagesDeviceAction(
-                        targetApp = appApk?.let {
-                            AndroidInstallable(
-                                files = listOf(InputFile(gcsInputFile = GcsPath(path = appApk.gcsPath.path)))
-                            )
-                        },
-                        postTargetAppInstallables = deviceSetup?.additionalApks?.map {
-                            AndroidInstallable(
-                                files = listOf(InputFile(gcsInputFile = GcsPath(path = it.gcsPath.path)))
-                            )
-                        }
+            if (appApk != null || deviceSetup?.additionalApks?.isNotEmpty() == true) {
+                deviceActions.add(
+                    DeviceAction(
+                        androidInstallPackages = AndroidInstallPackagesDeviceAction(
+                            targetApp = appApk?.let {
+                                AndroidInstallable(
+                                    files = listOf(InputFile(gcsInputFile = GcsPath(path = appApk.gcsPath.path)))
+                                )
+                            },
+                            postTargetAppInstallables = deviceSetup?.additionalApks?.map {
+                                AndroidInstallable(
+                                    files = listOf(InputFile(gcsInputFile = GcsPath(path = it.gcsPath.path)))
+                                )
+                            }
+                        )
                     )
                 )
-            )
+            }
 
             // Orientation & Locale
             deviceActions.add(DeviceAction(androidOrientation = AndroidOrientationDeviceAction(orientation = orientation)))
@@ -171,16 +175,16 @@ internal class DeviceRunController(
             }
             // Move AndroidJUnitRunner filter keys (package, class, annotation, etc.) from extraOptions to testTargets if necessary.
             val filterKeys = listOf("package", "notPackage", "class", "notClass", "annotation", "notAnnotation", "size")
-            val filteredOptions = extraOptions.filter { opt ->
-                val key = opt.substringBefore('=')
+            val filteredOptions = mutableMapOf<String, String>()
+            extraOptions.forEach { opt ->
+                val key = opt.substringBefore('=').trim()
+                val value = opt.substringAfter('=').trim()
                 if (filterKeys.contains(key)) {
-                    val value = opt.substringAfter('=')
-                    value.split(',').forEach { v ->
+                    value.split(',').map { it.trim() }.filter { it.isNotEmpty() }.forEach { v ->
                         mappedTestTargets.add("$key $v")
                     }
-                    false
                 } else {
-                    true
+                    filteredOptions[key] = value
                 }
             }
 
@@ -230,7 +234,8 @@ internal class DeviceRunController(
                             smartSharding = smartSharding
                         )
                     ),
-                    settings = JobSettings(retrySettings = retrySettings)
+                    settings = JobSettings(retrySettings = retrySettings),
+                    labels = jobLabels(device).takeIf { it.isNotEmpty() }
                 )
             )
         }

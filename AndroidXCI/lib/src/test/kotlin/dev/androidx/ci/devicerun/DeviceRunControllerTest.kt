@@ -141,11 +141,11 @@ internal class DeviceRunControllerTest {
         assertThat(testTargets.size).isEqualTo(3)
 
         // Verify non-filter keys remained in extra options along with implicit defaults
-        val additionalTestOptions = instrumentationTest?.additionalTestOptions ?: emptyList<String>()
-        val optionsSet = additionalTestOptions as List<*>
-        assertThat(optionsSet.contains("disable_window_animations=true")).isTrue()
-        assertThat(optionsSet.contains("firebase.test.lab=true")).isTrue()
-        assertThat(optionsSet.contains("customKey=customValue")).isTrue()
+        @Suppress("UNCHECKED_CAST")
+        val additionalTestOptions = instrumentationTest?.additionalTestOptions as? Map<String, String> ?: emptyMap()
+        assertThat(additionalTestOptions["disable_window_animations"]).isEqualTo("true")
+        assertThat(additionalTestOptions["firebase.test.lab"]).isEqualTo("true")
+        assertThat(additionalTestOptions["customKey"]).isEqualTo("customValue")
         assertThat(additionalTestOptions.size).isEqualTo(3)
     }
 
@@ -341,6 +341,30 @@ internal class DeviceRunControllerTest {
     }
 
     @Test
+    fun testSubmitTests_noAdditionalApks() = runBlocking {
+        val testApk = createUploadedApk("test.apk")
+        val devices = listOf(AndroidDevice("tokay", "34", "en_US", "portrait"))
+
+        val session = controller.submitTests(
+            appApk = null,
+            testApk = testApk,
+            devicePicker = { devices },
+            deviceSetup = DeviceSetup(),
+            pullScreenshots = false,
+            testTargets = null,
+            flakyTestAttempts = 0,
+            testTimeoutSeconds = 900,
+            gcsResultPath = "gs://results",
+            gcsSmartShardingFilePath = "gs://smartShardingFile"
+        )
+
+        val job = session.sessionConfig.jobConfigs.first()
+        val installPackages = job.allocationConfig.deviceConfigs.first().actions
+            ?.firstNotNullOfOrNull { it.androidInstallPackages }
+        assertThat(installPackages).isNull()
+    }
+
+    @Test
     fun testSubmitTests_pullScreenshotsAndDirectoriesToPull() = runBlocking {
         val appApk = createUploadedApk("app.apk")
         val testApk = createUploadedApk("test.apk")
@@ -435,6 +459,56 @@ internal class DeviceRunControllerTest {
             }
         }
         assertThat(exception.code()).isEqualTo(500)
+    }
+
+    @Test
+    fun testSubmitTests_jobLabels() = runBlocking<Unit> {
+        val appApk = createUploadedApk("app.apk")
+        val testApk = createUploadedApk("test.apk")
+        val devices = listOf(
+            AndroidDevice("tokay", "34", "en_US", "portrait"),
+            AndroidDevice("oriole", "31", "en_US", "portrait")
+        )
+
+        val session = controller.submitTests(
+            appApk = appApk,
+            testApk = testApk,
+            devicePicker = { devices },
+            deviceSetup = null,
+            pullScreenshots = false,
+            testTargets = null,
+            flakyTestAttempts = 0,
+            testTimeoutSeconds = 900,
+            gcsResultPath = "gs://results",
+            gcsSmartShardingFilePath = "gs://smartShardingFile",
+            jobLabels = { device ->
+                if (device.androidModelId == "tokay") {
+                    mapOf("ftl_matrix_id" to "tokay-matrix")
+                } else {
+                    emptyMap()
+                }
+            }
+        )
+
+        val jobConfigs = session.sessionConfig.jobConfigs
+        assertThat(jobConfigs).hasSize(2)
+        assertThat(jobConfigs[0].labels).isEqualTo(mapOf("ftl_matrix_id" to "tokay-matrix"))
+        // No labels rather than an empty map
+        assertThat(jobConfigs[1].labels).isNull()
+    }
+
+    @Test
+    fun testSubmitTests_noJobLabelsByDefault() = runBlocking<Unit> {
+        val session = controller.submitTests(
+            appApk = createUploadedApk("app.apk"),
+            testApk = createUploadedApk("test.apk"),
+            devicePicker = { listOf(AndroidDevice("tokay", "34", "en_US", "portrait")) },
+            deviceSetup = null,
+            gcsResultPath = "gs://results",
+            gcsSmartShardingFilePath = "gs://smartShardingFile"
+        )
+
+        assertThat(session.sessionConfig.jobConfigs.single().labels).isNull()
     }
 
     private fun createUploadedApk(name: String) = UploadedApk(
