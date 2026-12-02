@@ -31,7 +31,8 @@ generatedModels {
             dev.androidx.ci.codegen.plugin.GeneratedModelInfo(
                 discoveryFileUrl = "https://devicerun.googleapis.com/\$discovery/rest?version=v1alpha",
                 pkg = "dev.androidx.ci.generated.ddp",
-                internal = false
+                internal = false,
+                treatIdAsRequired = false
             ),
             dev.androidx.ci.codegen.plugin.GeneratedModelInfo(
                 discoveryFileUrl = "https://toolresults.googleapis.com/\$discovery/rest?version=v1beta3",

@@ -40,6 +40,7 @@ import java.util.Locale
 internal class SchemaProcessor(
     val schemas: Collection<SchemaDto>,
     val pkg: String,
+    val treatIdAsRequired: Boolean = true,
 ) {
     fun process(): List<TypeSpec.Builder> {
         return schemas.filter {
@@ -171,7 +172,7 @@ internal class SchemaProcessor(
             else -> error("invalid type: $type")
         }
         return typeName.copy(
-            nullable = isNullable(name)
+            nullable = isNullable(name, treatIdAsRequired)
         )
     }
 
@@ -184,6 +185,9 @@ internal class SchemaProcessor(
  * property name (id)
  * documentation (if it starts with Required)
  */
-internal fun PropertyDto.isNullable(name: String): Boolean {
-    return name != "id" && description?.startsWith("Required.") != true
+internal fun PropertyDto.isNullable(
+    name: String,
+    treatIdAsRequired: Boolean = true
+): Boolean {
+    return (!treatIdAsRequired || name != "id") && description?.startsWith("Required.") != true
 }

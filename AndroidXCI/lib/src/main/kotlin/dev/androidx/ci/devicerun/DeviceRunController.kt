@@ -241,6 +241,7 @@ internal class DeviceRunController(
         }
 
         val sessionId = "session-${UUID.randomUUID().toString().take(8)}"
+        val requestId = UUID.randomUUID().toString()
         val sessionConfig = SessionConfig(
             outputDirectoryConfig = SessionConfigSessionOutputFileDirectoryConfig(
                 gcsOutputDirectory = GcsPath(path = gcsResultPath)
@@ -255,6 +256,7 @@ internal class DeviceRunController(
         deviceRunApi.createSession(
             projectId = gcpProjectId,
             sessionId = sessionId,
+            requestId = requestId,
             session = sessionRequest
         )
         return deviceRunApi.getSession(

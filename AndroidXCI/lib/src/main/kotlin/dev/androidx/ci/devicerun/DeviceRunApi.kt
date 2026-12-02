@@ -40,10 +40,12 @@ import retrofit2.http.Query
 
 internal interface DeviceRunApi {
 
+    @Retry
     @POST("projects/{projectId}/locations/global/sessions")
     suspend fun createSession(
         @Path("projectId") projectId: String,
         @Query("sessionId") sessionId: String?,
+        @Query("requestId") requestId: String? = null,
         @Body session: Session
     ): GoogleLongrunningOperation
 
