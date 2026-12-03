@@ -240,7 +240,7 @@ internal class DeviceRunController(
             )
         }
 
-        val sessionId = "session-${UUID.randomUUID().toString().take(8)}"
+        val sessionId = "session-${UUID.randomUUID()}"
         val requestId = UUID.randomUUID().toString()
         val sessionConfig = SessionConfig(
             outputDirectoryConfig = SessionConfigSessionOutputFileDirectoryConfig(
