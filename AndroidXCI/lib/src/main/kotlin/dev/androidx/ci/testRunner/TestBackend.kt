@@ -26,6 +26,8 @@ enum class TestBackend {
     /**
      * Runs the tests on both FTL and DDP. Each DDP job is labeled with `ftl_matrix_id` for the
      * FTL test matrix that runs on the same device, so that their results can be compared.
+     * DDP submission is best-effort: failures (other than coroutine cancellation) are logged and
+     * ignored so that FTL test scheduling is unaffected.
      */
     BOTH
 }
