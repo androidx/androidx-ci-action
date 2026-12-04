@@ -24,6 +24,7 @@ import dev.androidx.ci.firebase.ToolsResultApi
 import dev.androidx.ci.gcloud.BlobVisitor
 import dev.androidx.ci.gcloud.GcsPath
 import dev.androidx.ci.gcloud.GoogleCloudApi
+import dev.androidx.ci.generated.ddp.Session
 import dev.androidx.ci.generated.ftl.AndroidDevice
 import dev.androidx.ci.generated.ftl.AndroidInstrumentationTest.OrchestratorOption
 import dev.androidx.ci.generated.ftl.ClientInfo
@@ -33,6 +34,8 @@ import dev.androidx.ci.generated.ftl.TestMatrix
 import dev.androidx.ci.testRunner.vo.DeviceSetup
 import dev.androidx.ci.testRunner.vo.RemoteApk
 import dev.androidx.ci.testRunner.vo.UploadedApk
+import kotlinx.coroutines.CancellationException
+import org.apache.logging.log4j.kotlin.logger
 import java.io.InputStream
 import java.util.Locale
 
@@ -48,6 +51,7 @@ internal class TestRunnerServiceImpl internal constructor(
     deviceRunApi: DeviceRunApi,
     gcsResultPath: String
 ) : TestRunnerService {
+    private val logger = logger()
     private val testMatrixStore = TestMatrixStore(
         firebaseProjectId = firebaseProjectId,
         datastoreApi = datastoreApi,
@@ -115,65 +119,122 @@ internal class TestRunnerServiceImpl internal constructor(
         testBackend: TestBackend,
         gcsSmartShardingFilePath: String
     ): TestRunnerService.ScheduleTestsResponse {
-        val testMatrices = if (testBackend == TestBackend.FTL || testBackend == TestBackend.BOTH) {
-            testLabController.submitTests(
-                appApk = appApk ?: apkStore.getPlaceholderApk(),
-                testApk = testApk,
-                clientInfo = clientInfo,
-                sharding = sharding,
-                deviceSetup = deviceSetup,
-                devicePicker = devicePicker,
-                pullScreenshots = pullScreenshots,
-                cachedTestMatrixFilter = cachedTestMatrixFilter,
-                testTargets = testTargets,
-                flakyTestAttempts = flakyTestAttempts,
-                testTimeoutSeconds = testTimeoutSeconds,
-                orchestratorOption = orchestratorOption,
-            )
-        } else {
-            emptyList()
-        }
-
-        val ddpSessions = if (testBackend == TestBackend.DDP || testBackend == TestBackend.BOTH) {
-            val session = deviceRunSessionStore.getOrCreateSession(
-                appApk = appApk,
-                testApk = testApk,
-                devicePicker = devicePicker,
-                clientInfo = clientInfo,
-                sharding = sharding,
-                deviceSetup = deviceSetup,
-                pullScreenshots = pullScreenshots,
-                testTargets = testTargets,
-                flakyTestAttempts = flakyTestAttempts,
-                testTimeoutSeconds = testTimeoutSeconds,
-                orchestratorOption = orchestratorOption,
-                cachedSessionFilter = { false },
-                gcsSmartShardingFilePath = gcsSmartShardingFilePath,
-                jobLabels = { device ->
-                    val matrixId = if (testBackend == TestBackend.BOTH) {
-                        testMatrices.firstOrNull { matrix ->
-                            device in matrix.environmentMatrix.androidDeviceList?.androidDevices.orEmpty()
-                        }?.testMatrixId
-                    } else {
-                        null
-                    }
-                    if (matrixId.isNullOrBlank()) {
-                        emptyMap()
-                    } else {
-                        mapOf(FTL_MATRIX_ID_LABEL to matrixId)
-                    }
-                }
-            )
-            listOf(session)
-        } else {
-            emptyList()
-        }
-
-        return TestRunnerService.ScheduleTestsResponse.create(
-            testMatrices = testMatrices,
-            ddpSessions = ddpSessions
+        val request = ScheduleTestsRequest(
+            testApk = testApk,
+            appApk = appApk,
+            clientInfo = clientInfo,
+            sharding = sharding,
+            deviceSetup = deviceSetup,
+            devicePicker = devicePicker,
+            pullScreenshots = pullScreenshots,
+            cachedTestMatrixFilter = cachedTestMatrixFilter,
+            testTargets = testTargets,
+            flakyTestAttempts = flakyTestAttempts,
+            testTimeoutSeconds = testTimeoutSeconds,
+            orchestratorOption = orchestratorOption,
+            gcsSmartShardingFilePath = gcsSmartShardingFilePath
         )
+        return when (testBackend) {
+            TestBackend.FTL -> TestRunnerService.ScheduleTestsResponse.create(
+                testMatrices = submitFtl(request)
+            )
+            TestBackend.DDP -> TestRunnerService.ScheduleTestsResponse.create(
+                testMatrices = emptyList(),
+                ddpSessions = listOf(submitDdp(request))
+            )
+            TestBackend.BOTH -> {
+                val testMatrices = submitFtl(request)
+                val ddpSession = submitDdpBestEffort(request, testMatrices)
+                TestRunnerService.ScheduleTestsResponse.create(
+                    testMatrices = testMatrices,
+                    ddpSessions = listOfNotNull(ddpSession)
+                )
+            }
+        }
     }
+
+    private suspend fun submitFtl(
+        request: ScheduleTestsRequest
+    ): List<TestMatrix> = testLabController.submitTests(
+        appApk = request.appApk ?: apkStore.getPlaceholderApk(),
+        testApk = request.testApk,
+        clientInfo = request.clientInfo,
+        sharding = request.sharding,
+        deviceSetup = request.deviceSetup,
+        devicePicker = request.devicePicker,
+        pullScreenshots = request.pullScreenshots,
+        cachedTestMatrixFilter = request.cachedTestMatrixFilter,
+        testTargets = request.testTargets,
+        flakyTestAttempts = request.flakyTestAttempts,
+        testTimeoutSeconds = request.testTimeoutSeconds,
+        orchestratorOption = request.orchestratorOption,
+    )
+
+    private suspend fun submitDdp(
+        request: ScheduleTestsRequest,
+        jobLabels: (AndroidDevice) -> Map<String, String> = { emptyMap() }
+    ): Session = deviceRunSessionStore.getOrCreateSession(
+        appApk = request.appApk,
+        testApk = request.testApk,
+        devicePicker = request.devicePicker,
+        clientInfo = request.clientInfo,
+        sharding = request.sharding,
+        deviceSetup = request.deviceSetup,
+        pullScreenshots = request.pullScreenshots,
+        testTargets = request.testTargets,
+        flakyTestAttempts = request.flakyTestAttempts,
+        testTimeoutSeconds = request.testTimeoutSeconds,
+        orchestratorOption = request.orchestratorOption,
+        cachedSessionFilter = { false },
+        gcsSmartShardingFilePath = request.gcsSmartShardingFilePath,
+        jobLabels = jobLabels
+    )
+
+    private suspend fun submitDdpBestEffort(
+        request: ScheduleTestsRequest,
+        testMatrices: List<TestMatrix>
+    ): Session? = try {
+        submitDdp(
+            request = request,
+            jobLabels = { device -> ftlMatrixLabel(testMatrices, device) }
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        val ftlMatrixIds = testMatrices.map { it.testMatrixId }
+        logger.error(e) {
+            "Failed to schedule DDP session for FTL test matrices $ftlMatrixIds; " +
+                "continuing with FTL results only."
+        }
+        null
+    }
+
+    private fun ftlMatrixLabel(
+        testMatrices: List<TestMatrix>,
+        device: AndroidDevice
+    ): Map<String, String> {
+        val matrixId = testMatrices.firstOrNull { matrix ->
+            device in matrix.environmentMatrix.androidDeviceList?.androidDevices.orEmpty()
+        }?.testMatrixId
+        if (matrixId.isNullOrBlank()) return emptyMap()
+        return mapOf(FTL_MATRIX_ID_LABEL to matrixId)
+    }
+
+    private class ScheduleTestsRequest(
+        val testApk: UploadedApk,
+        val appApk: UploadedApk?,
+        val clientInfo: ClientInfo?,
+        val sharding: ShardingOption?,
+        val deviceSetup: DeviceSetup?,
+        val devicePicker: (TestEnvironmentCatalog) -> List<AndroidDevice>,
+        val pullScreenshots: Boolean,
+        val cachedTestMatrixFilter: CachedTestMatrixFilter,
+        val testTargets: List<String>?,
+        val flakyTestAttempts: Int,
+        val testTimeoutSeconds: Int,
+        val orchestratorOption: OrchestratorOption?,
+        val gcsSmartShardingFilePath: String
+    )
 
     override suspend fun scheduleTests(
         testMatrix: TestMatrix,

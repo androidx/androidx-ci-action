@@ -1,8 +1,10 @@
 package dev.androidx.ci.testRunner
 
 import com.google.common.truth.Truth.assertThat
+import dev.androidx.ci.devicerun.DeviceRunApi
 import dev.androidx.ci.fake.FakeBackend
 import dev.androidx.ci.gcloud.GcsPath
+import dev.androidx.ci.generated.ddp.GoogleLongrunningOperation
 import dev.androidx.ci.generated.ddp.Session
 import dev.androidx.ci.generated.ddp.SessionConfig
 import dev.androidx.ci.generated.ddp.SessionConfigSessionOutputFileDirectoryConfig
@@ -31,7 +33,9 @@ import dev.androidx.ci.generated.testResults.ToolExecution
 import dev.androidx.ci.generated.testResults.ToolOutputReference
 import dev.androidx.ci.testRunner.vo.DeviceSetup
 import dev.androidx.ci.util.sha256
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.util.UUID
 
@@ -410,6 +414,142 @@ class TestRunnerServiceImplTest {
         assertThat(
             result.ddpSessions.single().sessionConfig.jobConfigs.single().labels
         ).isNull()
+    }
+
+    @Test
+    fun schedule_bothBackends_ddpFailureReturnsFtlTestMatrices() = runBlocking<Unit> {
+        var createSessionCalls = 0
+        val serviceWithFailingDdp = TestRunnerServiceImpl(
+            googleCloudApi = fakeBackend.fakeGoogleCloudApi,
+            firebaseProjectId = fakeBackend.firebaseProjectId,
+            datastoreApi = fakeBackend.datastoreApi,
+            toolsResultApi = fakeToolsResultApi,
+            firebaseTestLabApi = fakeBackend.fakeFirebaseTestLabApi,
+            deviceRunApi = object : DeviceRunApi by fakeBackend.fakeDeviceRunApi {
+                override suspend fun createSession(
+                    projectId: String,
+                    sessionId: String?,
+                    requestId: String?,
+                    session: Session
+                ): GoogleLongrunningOperation {
+                    createSessionCalls++
+                    throw IllegalStateException("DDP unavailable")
+                }
+            },
+            gcsResultPath = "testRunnerServiceTest"
+        )
+        val testApk = serviceWithFailingDdp.getOrUploadApk(
+            name = "foo.apk",
+            sha256 = sha256(byteArrayOf(1, 2, 3, 4, 5))
+        ) {
+            byteArrayOf(1, 2, 3, 4, 5)
+        }
+
+        val result = serviceWithFailingDdp.scheduleTests(
+            testApk = testApk,
+            appApk = null,
+            clientInfo = null,
+            sharding = null,
+            deviceSetup = null,
+            devicePicker = devicePicker,
+            testBackend = TestBackend.BOTH
+        )
+
+        assertThat(createSessionCalls).isEqualTo(1)
+        assertThat(result.testMatrices).hasSize(1)
+        assertThat(result.pendingTests).isEqualTo(1)
+        assertThat(result.ddpSessions).isEmpty()
+        assertThat(result.pendingDdpSessions).isEqualTo(0)
+    }
+
+    @Test
+    fun schedule_ddpBackend_ddpFailurePropagates() {
+        val serviceWithFailingDdp = TestRunnerServiceImpl(
+            googleCloudApi = fakeBackend.fakeGoogleCloudApi,
+            firebaseProjectId = fakeBackend.firebaseProjectId,
+            datastoreApi = fakeBackend.datastoreApi,
+            toolsResultApi = fakeToolsResultApi,
+            firebaseTestLabApi = fakeBackend.fakeFirebaseTestLabApi,
+            deviceRunApi = object : DeviceRunApi by fakeBackend.fakeDeviceRunApi {
+                override suspend fun createSession(
+                    projectId: String,
+                    sessionId: String?,
+                    requestId: String?,
+                    session: Session
+                ): GoogleLongrunningOperation {
+                    throw IllegalStateException("DDP unavailable")
+                }
+            },
+            gcsResultPath = "testRunnerServiceTest"
+        )
+        val testApk = runBlocking {
+            serviceWithFailingDdp.getOrUploadApk(
+                name = "foo.apk",
+                sha256 = sha256(byteArrayOf(1, 2, 3, 4, 5))
+            ) {
+                byteArrayOf(1, 2, 3, 4, 5)
+            }
+        }
+
+        val exception = assertThrows(IllegalStateException::class.java) {
+            runBlocking {
+                serviceWithFailingDdp.scheduleTests(
+                    testApk = testApk,
+                    appApk = null,
+                    clientInfo = null,
+                    sharding = null,
+                    deviceSetup = null,
+                    devicePicker = devicePicker,
+                    testBackend = TestBackend.DDP
+                )
+            }
+        }
+        assertThat(exception).hasMessageThat().isEqualTo("DDP unavailable")
+    }
+
+    @Test
+    fun schedule_bothBackends_ddpCancellationRethrown() {
+        val serviceWithCancellingDdp = TestRunnerServiceImpl(
+            googleCloudApi = fakeBackend.fakeGoogleCloudApi,
+            firebaseProjectId = fakeBackend.firebaseProjectId,
+            datastoreApi = fakeBackend.datastoreApi,
+            toolsResultApi = fakeToolsResultApi,
+            firebaseTestLabApi = fakeBackend.fakeFirebaseTestLabApi,
+            deviceRunApi = object : DeviceRunApi by fakeBackend.fakeDeviceRunApi {
+                override suspend fun createSession(
+                    projectId: String,
+                    sessionId: String?,
+                    requestId: String?,
+                    session: Session
+                ): GoogleLongrunningOperation {
+                    throw CancellationException("DDP cancelled")
+                }
+            },
+            gcsResultPath = "testRunnerServiceTest"
+        )
+        val testApk = runBlocking {
+            serviceWithCancellingDdp.getOrUploadApk(
+                name = "foo.apk",
+                sha256 = sha256(byteArrayOf(1, 2, 3, 4, 5))
+            ) {
+                byteArrayOf(1, 2, 3, 4, 5)
+            }
+        }
+
+        val exception = assertThrows(CancellationException::class.java) {
+            runBlocking {
+                serviceWithCancellingDdp.scheduleTests(
+                    testApk = testApk,
+                    appApk = null,
+                    clientInfo = null,
+                    sharding = null,
+                    deviceSetup = null,
+                    devicePicker = devicePicker,
+                    testBackend = TestBackend.BOTH
+                )
+            }
+        }
+        assertThat(exception).hasMessageThat().isEqualTo("DDP cancelled")
     }
 
     @Test
