@@ -35,6 +35,7 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import java.util.concurrent.TimeUnit
 
 internal interface FirebaseTestLabApi {
     @Retry
@@ -44,6 +45,7 @@ internal interface FirebaseTestLabApi {
         @Path("testMatrixId") testMatrixId: String
     ): TestMatrix
 
+    @Retry
     @POST("projects/{projectId}/testMatrices")
     suspend fun createTestMatrix(
         @Path("projectId") projectId: String,
@@ -71,6 +73,7 @@ internal interface FirebaseTestLabApi {
             val client = OkHttpClient
                 .Builder()
                 .dispatcher(config.dispatcher)
+                .readTimeout(30, TimeUnit.SECONDS)
                 .authenticateWith(
                     config.gcp
                 ).addInterceptor {
