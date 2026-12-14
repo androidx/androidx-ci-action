@@ -75,22 +75,29 @@ internal class TestRun(
             deviceSetup: DeviceSetup?,
             sharding: ShardingOption?,
             orchestratorOption: OrchestratorOption?,
+            instrumentInPrivateComputeCore: Boolean?
         ): Id {
             val json = adapter.toJson(
-                mapOf(
-                    "e" to environment,
-                    "clientInfo" to clientInfo,
-                    "sharding" to sharding,
-                    "app" to appApk.idHash,
-                    "test" to testApk.idHash,
-                    "instrumentationArgs" to deviceSetup?.instrumentationArguments?.flatMap {
-                        listOf(it.key, it.value)
-                    },
-                    "additionalApks" to deviceSetup?.additionalApks?.map {
-                        it.gcsPath.path
-                    }, // The order we install additional apks is important, so we do not sort here.
-                    "directoriesToPull" to deviceSetup?.directoriesToPull?.sorted()
-                ) + if (orchestratorOption != null) mapOf("orchestratorOption" to orchestratorOption) else mapOf()
+                buildMap {
+                    put("e", environment)
+                    put("clientInfo", clientInfo)
+                    put("sharding", sharding)
+                    put("app", appApk.idHash)
+                    put("test", testApk.idHash)
+                    put(
+                        "instrumentationArgs",
+                        deviceSetup?.instrumentationArguments?.flatMap { listOf(it.key, it.value) },
+                    )
+                    // The order we install additional apks is important, so we do not sort here.
+                    put("additionalApks", deviceSetup?.additionalApks?.map { it.gcsPath.path })
+                    put("directoriesToPull", deviceSetup?.directoriesToPull?.sorted())
+                    orchestratorOption?.let {
+                        put("orchestratorOption", it)
+                    }
+                    instrumentInPrivateComputeCore?.let {
+                        put("instrumentInPrivateComputeCore", it)
+                    }
+                }
             )
             val sha = sha256(json.toByteArray(Charsets.UTF_8))
             return Id(datastoreApi.createKey(datastoreApi.testRunObjectKind, sha))

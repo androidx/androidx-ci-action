@@ -115,6 +115,7 @@ internal class FirebaseTestLabController(
         flakyTestAttempts: Int = 2,
         testTimeoutSeconds: Int = 2700,
         orchestratorOption: OrchestratorOption? = null,
+        instrumentInPrivateComputeCore: Boolean? = null
     ): List<TestMatrix> {
         val devices = (devicePicker ?: defaultDevicePicker).pickDevices()
         logger.info {
@@ -135,6 +136,7 @@ internal class FirebaseTestLabController(
                 flakyTestAttempts = flakyTestAttempts,
                 testTimeoutSeconds = testTimeoutSeconds,
                 orchestratorOption = orchestratorOption,
+                instrumentInPrivateComputeCore = instrumentInPrivateComputeCore
             )
         }
     }
@@ -241,6 +243,7 @@ internal class FirebaseTestLabController(
         placeholderApk: UploadedApk,
         devicePicker: DevicePicker? = null,
         cachedTestMatrixFilter: CachedTestMatrixFilter,
+        instrumentInPrivateComputeCore: Boolean? = null
     ): List<TestMatrix> {
         val pairs = apks.mapNotNull { uploadedApk ->
             val isTestApkWithLegacySuffix = uploadedApk.apkInfo.filePath.endsWith(TEST_APK_SUFFIX_LEGACY)
@@ -273,6 +276,7 @@ internal class FirebaseTestLabController(
                 deviceSetup = null,
                 devicePicker = devicePicker,
                 cachedTestMatrixFilter = cachedTestMatrixFilter,
+                instrumentInPrivateComputeCore = instrumentInPrivateComputeCore
             )
         }
     }

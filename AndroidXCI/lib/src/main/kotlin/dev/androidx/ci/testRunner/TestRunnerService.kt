@@ -89,7 +89,8 @@ interface TestRunnerService {
         testTimeoutSeconds: Int = 2700,
         orchestratorOption: OrchestratorOption? = null,
         testBackend: TestBackend = TestBackend.FTL,
-        gcsSmartShardingFilePath: String = ""
+        gcsSmartShardingFilePath: String = "",
+        instrumentInPrivateComputeCore: Boolean? = null
     ): ScheduleTestsResponse
 
     /**
