@@ -117,7 +117,8 @@ internal class TestRunnerServiceImpl internal constructor(
         testTimeoutSeconds: Int,
         orchestratorOption: OrchestratorOption?,
         testBackend: TestBackend,
-        gcsSmartShardingFilePath: String
+        gcsSmartShardingFilePath: String,
+        instrumentInPrivateComputeCore: Boolean?
     ): TestRunnerService.ScheduleTestsResponse {
         val request = ScheduleTestsRequest(
             testApk = testApk,
@@ -132,7 +133,8 @@ internal class TestRunnerServiceImpl internal constructor(
             flakyTestAttempts = flakyTestAttempts,
             testTimeoutSeconds = testTimeoutSeconds,
             orchestratorOption = orchestratorOption,
-            gcsSmartShardingFilePath = gcsSmartShardingFilePath
+            gcsSmartShardingFilePath = gcsSmartShardingFilePath,
+            instrumentInPrivateComputeCore = instrumentInPrivateComputeCore,
         )
         return when (testBackend) {
             TestBackend.FTL -> TestRunnerService.ScheduleTestsResponse.create(
@@ -168,6 +170,7 @@ internal class TestRunnerServiceImpl internal constructor(
         flakyTestAttempts = request.flakyTestAttempts,
         testTimeoutSeconds = request.testTimeoutSeconds,
         orchestratorOption = request.orchestratorOption,
+        instrumentInPrivateComputeCore = request.instrumentInPrivateComputeCore
     )
 
     private suspend fun submitDdp(
@@ -233,7 +236,8 @@ internal class TestRunnerServiceImpl internal constructor(
         val flakyTestAttempts: Int,
         val testTimeoutSeconds: Int,
         val orchestratorOption: OrchestratorOption?,
-        val gcsSmartShardingFilePath: String
+        val gcsSmartShardingFilePath: String,
+        val instrumentInPrivateComputeCore: Boolean?
     )
 
     override suspend fun scheduleTests(

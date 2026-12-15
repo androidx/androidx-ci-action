@@ -62,7 +62,8 @@ internal sealed interface TestScheduler {
                 apks = apks,
                 placeholderApk = apkStore.getPlaceholderApk(),
                 devicePicker = devicePicker,
-                cachedTestMatrixFilter = { true }
+                cachedTestMatrixFilter = { true },
+                instrumentInPrivateComputeCore = null
             )
         }
 
@@ -225,7 +226,8 @@ internal sealed interface TestScheduler {
                     ),
                     devicePicker = devicePicker,
                     pullScreenshots = false,
-                    cachedTestMatrixFilter = { true }
+                    cachedTestMatrixFilter = { true },
+                    instrumentInPrivateComputeCore = null
                 )
             }
 
